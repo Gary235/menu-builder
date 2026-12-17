@@ -1,0 +1,42 @@
+# Feedback checklist: every interaction
+
+How to read: **Pending** = what the user sees while the request runs. **Success / Error** = message shown (all in Spanish).
+Toasts are announced through two always-mounted live regions (`role=status` polite for confirmations, `role=alert` assertive for errors).
+"Inline" means the message also appears next to the form with `role=alert` and receives keyboard focus.
+Verified column: **B** = exercised in a real browser at 390px (Playwright, `flows.mjs` run, 59 checks passing); **T** = automated unit test; **M** = reviewed in code only.
+
+| # | Interaction | Pending state | Success feedback | Error feedback | Destructive guard | Focus / a11y | Verified |
+|---|---|---|---|---|---|---|---|
+| 1 | Signup | Button "Creando...", form `aria-busy`, disabled | Redirect to dashboard with welcome notice (`role=status`) | Inline alert (duplicate email, short password, bad email, rate limit "Demasiados registros") and focus moves to it; email/name kept | n/a | Error paragraph focused | B |
+| 2 | Login | Button "Entrando...", disabled | Redirect to dashboard | "Email o contrasena incorrectos." / "Demasiados intentos..." inline alert, focused | n/a | Error focused; password cleared | B |
+| 3 | Logout | Button "Saliendo..." (useFormStatus) | Redirect home | Error boundary page if the request fails | n/a | n/a | B |
+| 4 | Add category | Submit "Guardando...", fieldset disabled | Toast `Categoria "X" creada.`, form reset | Toast + inline: empty name, name > 60 chars | n/a | Field stays focusable; error focused | B |
+| 5 | Rename / change kind of category | "Guardando..." | Toast "Categoria guardada." | Empty / too long / "Esa categoria ya no existe" | n/a | Error focused | M |
+| 6 | Reorder category (up/down) | "..." on the pressed button, disabled | Toast "Categoria movida a la posicion N de M." | "Ya es la primera/ultima categoria." (buttons are also disabled at the ends) | n/a | Buttons have `aria-label` with category name | B |
+| 7 | Delete category | "Eliminando..." | Toast "Categoria eliminada." | "Esa categoria ya no existe." | `confirm()` naming the category and its product count; cancel changes nothing | Focus returns to page title (the row disappeared) | B |
+| 8 | Add product | "Guardando...", disabled | Toast `"X" agregado.`; form reset; `<details>` closes and focus returns to its summary | Inline + toast: empty name, name > 80, invalid price ("Ingresa un precio valido...") | n/a | Error focused / summary focused | B |
+| 9 | Edit product (name, price, description, photo) | "Guardando..." | Toast with price change (`Precio: $1.000 a $1.100`); price change is written to history as manual | Same validations as add; "Ese producto ya no existe" | n/a | Error focused | B |
+| 10 | Delete product | "Eliminando..." | Toast "Producto eliminado." | "Ese producto ya no existe." | `confirm()` with product name; cancel verified to keep the item | Focus moves to the category name field | B |
+| 11 | Stock toggle (disponible / agotado) | Optimistic flip, button disabled + `aria-busy`, label "Guardando..." | Toast `"X" marcado como agotado en la carta publica.` / `vuelve a estar disponible.` | Optimistic state rolls back + toast (network or "ya no existe") | Reversible with one click | `aria-pressed` + label includes product name | B |
+| 12 | Photo / logo upload | "Subiendo imagen..." (`role=status`), input disabled, 30 s timeout | Toast "Imagen subida. Se guarda cuando apretes Guardar." + preview | Client checks type and 3 MB first; server errors in Spanish; offline / timeout messages; 401 "Tu sesion vencio" | "Quitar" is undone by re-uploading before saving (nothing is saved until the form is) | Error `role=alert` | B (type check, success), M (timeout) |
+| 13 | Bulk price: edit parameters | Preview cleared when any parameter changes | n/a | Invalid number -> inline alert, preview button disabled | n/a | Labels on every control | B |
+| 14 | Bulk price: preview | "Calculando...", disabled | Table + status "N de M productos cambian... Nada se guardo todavia." (focused) | Empty scope -> "No hay productos en ese alcance." toast; network error alert | Nothing saved | Status paragraph focused | B |
+| 15 | Bulk price: apply | "Aplicando...", disabled | Toast + focused status "Listo: N precios actualizados..."; every change written to history (source bulk + description) | Network error alert | `confirm()` with count; "Cancelar" gives toast "No se cambio ningun precio" | Status focused | B |
+| 16 | Design: edit fields | Live preview updates instantly (template, colours, font, name, tagline, logo) | n/a | n/a | Nothing is public until saved | Preview region labelled, keyboard scrollable | B |
+| 17 | Design: save | "Guardando..." | Toast "Diseno guardado..." (mentions new URL when the slug changed) | Inline + toast: empty name, short/duplicate address | n/a | Error focused | B (incl. slow network and offline) |
+| 18 | QR customisation | Preview image reloads; "Verificando que el codigo se lea..." (`role=status`) | "Verificado: el codigo se lee..." after automatic decode | Risk list (contrast, inverted, logo missing, big centre) + "Riesgo alto" alert; decode failure message | Nothing saved until "Guardar como mi QR" | Radio group labelled; live region announces verdict | B, T (decode of every combination) |
+| 19 | QR save | "Guardando..." | Toast "Estilo del QR guardado..." | Network error toast | n/a | n/a | B |
+| 20 | Downloads (QR PNG/SVG/PDF, menu PDF) | Browser download UI | Toast "Descargando ... " | Endpoints return proper 404 / 200 (checked); a failed download is shown by the browser | n/a | Links have descriptive text | B |
+| 21 | Price history filters | Normal GET navigation, `loading.tsx` skeleton (`aria-busy`) | Charts, KPIs, movers, changelog | Empty states ("Todavia no hay precios...", "No hubo cambios...") | n/a | Charts have title/desc and a data table | B |
+| 22 | Any server failure / lost connection | Fieldset disabled while pending | n/a | `NETWORK_ERROR` toast "No pudimos conectar con el servidor. Revisa tu conexion..." ; route error boundary with "Reintentar" | n/a | Alert announced | B (offline), M (error boundary) |
+| 23 | Slow network (2.5 s delay on save) | Button label changes and is disabled, `aria-busy` on the form | Normal | Normal | Double submit prevented | n/a | B |
+| 24 | Expired session | Redirect to /login | n/a | Upload returns "Tu sesion vencio" | n/a | n/a | M |
+| 25 | Unknown public menu / page | n/a | n/a | Spanish 404 page with link home | n/a | `main` landmark | M |
+| 26 | Item image upload (JPG/PNG/WebP, max 4, 5 MB) | `<progress>` bar with %, then "Procesando imagen...", input disabled, 60 s timeout | Toast "Imagen subida a X." + thumbnail appears | Client checks type/size; server checks size, magic bytes, decodability, dimensions; limit reached; offline / timeout / session expired messages in Spanish | n/a | Errors `role=alert` | B (invalid, progress, success), T (validation) |
+| 27 | Set cover / reorder images / edit alt text | Button label "..." / "Guardando..." | Toasts "Portada actualizada.", "Imagen movida...", "Texto alternativo guardado." | "Esa imagen ya no existe." | Reversible | Buttons labelled "Mover imagen 2 a la izquierda" etc. | B |
+| 28 | Delete image | "Eliminando..." | Toast "Imagen eliminada." (files removed from disk) | "Esa imagen ya no existe." | `confirm()` naming the product | Focus stays in the manager | B |
+| 29 | Save nutrition / allergens / tags | "Guardando..." | Toast "Informacion nutricional guardada." | Range and consistency errors in Spanish (kcal 0-5000, azucares <= carbohidratos, saturadas <= totales, vegano sin lactosa/huevo/pescado/mariscos) | n/a | Error focused | B, T |
+| 30 | Public item detail sheet | Native `<dialog>`; images lazy-load on open | Gallery, nutrition table, disclaimer | n/a | n/a | Focus moves into the sheet, Esc / backdrop / "Cerrar" close it and focus returns to the item | B |
+| 31 | PDF options (thumbnails, codes, appendix) | n/a | Download toast; options disabled with an explanation when there is no data | n/a | n/a | Checkbox group labelled | B (download), T (pagination) |
+
+Global: skip link ("Saltar al contenido"), `prefers-reduced-motion` disables animations, focus ring is a 3 px ink outline plus mustard halo, toasts have a close button and auto-dismiss (5 s ok / 9 s errors).
